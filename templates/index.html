@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Student Performance Analytics</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+    <main class="page-shell">
+        {% if error %}
+            <section class="message-card">
+                <p class="eyebrow">⚠️ Dataset Missing</p>
+                <h1>Cannot Load Report</h1>
+                <p>{{ error }}</p>
+            </section>
+        {% else %}
+            <section class="page-topbar">
+                <div>
+                    <p class="eyebrow">Secure Session</p>
+                    <h2>Student Performance Dashboard</h2>
+                </div>
+                <div class="topbar-actions">
+                    <span class="session-chip">{{ current_user }}</span>
+                    <form method="post" action="{{ url_for('logout') }}" class="logout-form">
+                        <button type="submit" class="logout-btn">Logout</button>
+                    </form>
+                </div>
+            </section>
+            <section class="hero simple-hero">
+                <div>
+                    <p class="eyebrow">📊 Student Performance Analysis</p>
+                    <h1>Understand Your Class Performance</h1>
+                    <p class="lead">Explore how different factors affect student scores in Math, Reading, and Writing. Find insights to help students succeed.</p>
+                </div>
+                <aside class="hero-panel simple-panel">
+                    <span class="hero-pill">{{ report.dataset.students }} Students</span>
+                    <dl class="hero-facts simple-facts">
+                        <div>
+                            <dt>📁 Data Source</dt>
+                            <dd>{{ report.dataset.file_name }}</dd>
+                        </div>
+                        <div>
+                            <dt>✓ Data Quality</dt>
+                            <dd>{{ report.dataset.missing_values }} missing values</dd>
+                        </div>
+                        <div>
+                            <dt>📝 Subjects</dt>
+                            <dd>{{ report.dataset.subjects }}</dd>
+                        </div>
+                    </dl>
+                </aside>
+            </section>
+
+            <section class="interactive-section">
+                <h2>🔍 Explore Student Performance</h2>
+                <p class="section-desc">Select a subject, factor, and student group to see their performance details.</p>
+                
+                <section class="controls">
+                    <div class="control-card">
+                        <label for="subject-select">📚 What subject?</label>
+                        <select id="subject-select">
+                            {% for key, view in report.subject_views.items() %}
+                                <option value="{{ key }}" {% if key == report.initial_subject_key %}selected{% endif %}>{{ view.label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="control-card">
+                        <label for="factor-select">👥 What factor?</label>
+                        <select id="factor-select">
+                            {% for factor in report.factor_impacts %}
+                                <option value="{{ factor.key }}">{{ factor.label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="control-card">
+                        <label for="group-select">👤 Which group?</label>
+                        <select id="group-select"></select>
+                    </div>
+                    <div class="control-card action-card">
+                        <button id="generate-btn" type="button">📈 Show Results</button>
+                    </div>
+                    <div class="control-card action-card">
+                        <a href="{{ url_for('download_report') }}" class="download-btn">💾 Download Report</a>
+                    </div>
+                </section>
+            </section>
+
+            <section id="insight-section" class="insight-section" style="display: none;">
+                <div class="insight-card">
+                    <h3 id="insight-headline"></h3>
+                    <p id="insight-description"></p>
+                </div>
+            </section>
+
+            <section class="key-findings">
+                <h2>📌 Key Findings About Your Students</h2>
+                <div class="findings-grid">
+                    {% for item in report.takeaways %}
+                        <div class="finding-card">{{ item | safe }}</div>
+                    {% endfor %}
+                </div>
+            </section>
+
+            <section class="chart-row">
+                <figure class="visual-card">
+                    <h3>How Scores Connect</h3>
+                    <img src="data:image/png;base64,{{ report.charts.pairplot }}" alt="Score relationship chart">
+                    <figcaption>Each dot is a student. Blue = did test prep, Orange = no test prep. You can see how students cluster.</figcaption>
+                </figure>
+                <figure class="visual-card">
+                    <h3>Score Distribution by Groups</h3>
+                    <img src="data:image/png;base64,{{ report.charts.boxplot }}" alt="Score distribution chart">
+                    <figcaption>The boxes show where most students' scores are. Higher boxes mean higher scores on average.</figcaption>
+                </figure>
+            </section>
+
+            <section class="table-card simple-table-card">
+                <h2>📊 Test Preparation Impact Across All Subjects</h2>
+                <p class="table-desc">This shows how much test preparation helps students in each subject.</p>
+                <table class="simple-table">
+                    <thead>
+                        <tr>
+                            <th>Subject</th>
+                            <th>With Test Prep</th>
+                            <th>Without Test Prep</th>
+                            <th>Difference</th>
+                            <th>Result</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in report.hypothesis_tests %}
+                            <tr>
+                                <td><strong>{{ row.subject }}</strong></td>
+                                <td>{{ row.completed_mean }}</td>
+                                <td>{{ row.none_mean }}</td>
+                                <td class="highlight">{{ row.lift }}</td>
+                                <td>✓ {{ row.verdict }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </section>
+
+        {% endif %}
+    </main>
+
+    {% if report %}
+        <script>
+            window.reportData = {
+                subjectViews: {{ report.subject_views | tojson }},
+                factorImpacts: {{ report.factor_impacts | tojson }},
+                factorSubjectBreakdown: {{ report.factor_subject_breakdown | tojson }},
+                initialSubjectKey: {{ report.initial_subject_key | tojson }},
+            };
+        </script>
+        <script src="{{ url_for('static', filename='js/report.js') }}"></script>
+    {% endif %}
+</body>
+</html>
