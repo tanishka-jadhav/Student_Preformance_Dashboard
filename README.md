@@ -262,3 +262,4 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 ---
 
 **Note**: The dataset file `StudentsPerformance.csv` is not included in this repository due to licensing. Please download it separately from Kaggle and place it in the `data/` directory to run the application.
+# Student_Perfromance_Report
