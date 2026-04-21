@@ -9,15 +9,19 @@
 <body>
     <main class="page-shell">
         {% if error %}
-            <section class="message-card">
-                <p class="eyebrow">⚠️ Dataset Missing</p>
-                <h1>Cannot Load Report</h1>
+            <section class="message-card error-card">
+                <p class="eyebrow">Dataset Unavailable</p>
+                <h1>Student performance report is unavailable</h1>
                 <p>{{ error }}</p>
             </section>
         {% else %}
+            {% set initial_subject = report.subject_views[report.initial_subject_key] %}
+            {% set initial_factor = report.factor_impacts[0] %}
+            {% set initial_breakdown = report.factor_subject_breakdown[initial_factor.key][report.initial_subject_key] %}
+
             <section class="page-topbar">
-                <div>
-                    <p class="eyebrow">Secure Session</p>
+                <div class="brand-block">
+                    <p class="eyebrow">Academic Analytics</p>
                     <h2>Student Performance Dashboard</h2>
                 </div>
                 <div class="topbar-actions">
@@ -27,121 +31,193 @@
                     </form>
                 </div>
             </section>
-            <section class="hero simple-hero">
-                <div>
-                    <p class="eyebrow">📊 Student Performance Analysis</p>
-                    <h1>Understand Your Class Performance</h1>
-                    <p class="lead">Explore how different factors affect student scores in Math, Reading, and Writing. Find insights to help students succeed.</p>
+
+            <section class="hero dashboard-hero">
+                <div class="hero-copy">
+                    <p class="eyebrow">Student Performance</p>
+                    <h1>Student Performance Dashboard</h1>
+                    <p class="lead">Simple view of class averages, score gaps, and group comparisons.</p>
+                    <div class="hero-stats">
+                        <div class="hero-stat">
+                            <span>Students</span>
+                            <strong>{{ report.dataset.students }}</strong>
+                        </div>
+                        <div class="hero-stat">
+                            <span>Class Average</span>
+                            <strong>{{ report.summary_cards[1].value }}</strong>
+                        </div>
+                        <div class="hero-stat">
+                            <span>Prep Lift</span>
+                            <strong>{{ report.summary_cards[3].value }}</strong>
+                        </div>
+                    </div>
                 </div>
-                <aside class="hero-panel simple-panel">
-                    <span class="hero-pill">{{ report.dataset.students }} Students</span>
-                    <dl class="hero-facts simple-facts">
+                <aside class="hero-panel">
+                    <p class="panel-title">Quick Snapshot</p>
+                    <dl class="hero-facts">
                         <div>
-                            <dt>📁 Data Source</dt>
+                            <dt>Strongest Factor</dt>
+                            <dd>{{ report.summary_cards[2].value }}</dd>
+                        </div>
+                        <div>
+                            <dt>Source</dt>
                             <dd>{{ report.dataset.file_name }}</dd>
                         </div>
                         <div>
-                            <dt>✓ Data Quality</dt>
-                            <dd>{{ report.dataset.missing_values }} missing values</dd>
-                        </div>
-                        <div>
-                            <dt>📝 Subjects</dt>
-                            <dd>{{ report.dataset.subjects }}</dd>
+                            <dt>Missing Values</dt>
+                            <dd>{{ report.dataset.missing_values }}</dd>
                         </div>
                     </dl>
                 </aside>
             </section>
 
-            <section class="interactive-section">
-                <h2>🔍 Explore Student Performance</h2>
-                <p class="section-desc">Select a subject, factor, and student group to see their performance details.</p>
-                
-                <section class="controls">
-                    <div class="control-card">
-                        <label for="subject-select">📚 What subject?</label>
-                        <select id="subject-select">
-                            {% for key, view in report.subject_views.items() %}
-                                <option value="{{ key }}" {% if key == report.initial_subject_key %}selected{% endif %}>{{ view.label }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="control-card">
-                        <label for="factor-select">👥 What factor?</label>
-                        <select id="factor-select">
-                            {% for factor in report.factor_impacts %}
-                                <option value="{{ factor.key }}">{{ factor.label }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="control-card">
-                        <label for="group-select">👤 Which group?</label>
-                        <select id="group-select"></select>
-                    </div>
-                    <div class="control-card action-card">
-                        <button id="generate-btn" type="button">📈 Show Results</button>
-                    </div>
-                    <div class="control-card action-card">
-                        <a href="{{ url_for('download_report') }}" class="download-btn">💾 Download Report</a>
-                    </div>
-                </section>
-            </section>
+            <section class="content-section workspace-section">
+                <div class="section-title-row">
+                    <h2>Explore Results</h2>
+                </div>
 
-            <section id="insight-section" class="insight-section" style="display: none;">
-                <div class="insight-card">
-                    <h3 id="insight-headline"></h3>
-                    <p id="insight-description"></p>
+                <div class="workspace-grid">
+                    <section class="controls-panel">
+                        <div class="control-stack">
+                            <div class="field-card">
+                                <label for="subject-select">Subject</label>
+                                <select id="subject-select">
+                                    {% for key, view in report.subject_views.items() %}
+                                        <option value="{{ key }}" {% if key == report.initial_subject_key %}selected{% endif %}>{{ view.label }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <div class="field-card">
+                                <label for="factor-select">Factor</label>
+                                <select id="factor-select">
+                                    {% for factor in report.factor_impacts %}
+                                        <option value="{{ factor.key }}">{{ factor.label }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <div class="field-card">
+                                <label for="group-select">Group</label>
+                                <select id="group-select">
+                                    {% for group in initial_breakdown.groups %}
+                                        <option value="{{ group.name }}">{{ group.name }} (avg: {{ group.value }})</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="action-row">
+                            <button id="generate-btn" type="button" class="primary-btn">Generate Insight</button>
+                            <a href="{{ url_for('download_report') }}" class="secondary-btn">Download Report</a>
+                        </div>
+                    </section>
+
+                    <section class="subject-panel">
+                        <div class="subject-panel-header">
+                            <h3 id="subject-overview-title">{{ initial_subject.label }}</h3>
+                        </div>
+
+                        <div class="subject-metric-grid compact-metric-grid">
+                            <article class="lens-card accent-primary">
+                                <p class="card-label">Average</p>
+                                <h3 id="metric-average">{{ initial_subject.average }}</h3>
+                            </article>
+                            <article class="lens-card accent-teal">
+                                <p class="card-label">Strongest Factor</p>
+                                <h3 id="metric-strongest-factor">{{ initial_subject.strongest_factor }}</h3>
+                            </article>
+                            <article class="lens-card accent-gold">
+                                <p class="card-label">Prep Lift</p>
+                                <h3 id="metric-prep-lift">{{ initial_subject.prep_lift }}</h3>
+                            </article>
+                        </div>
+
+                        <article class="focus-card compact-focus">
+                            <div class="focus-card-header">
+                                <h3 id="factor-summary-title">{{ initial_factor.label }}</h3>
+                                <span class="factor-badge"><span id="factor-summary-gap">{{ initial_breakdown.gap }}</span> gap</span>
+                            </div>
+                            <p id="factor-summary-text" class="focus-copy">
+                                {{ initial_breakdown.top_group }} leads {{ initial_breakdown.bottom_group }} in {{ initial_breakdown.label }}.
+                            </p>
+                        </article>
+
+                        <div id="group-breakdown-list" class="group-breakdown-list">
+                            {% for group in initial_breakdown.groups %}
+                                <article class="group-row">
+                                    <div class="group-row-head">
+                                        <div>
+                                            <h5>{{ group.name }}</h5>
+                                            <p>{{ group.count }} students</p>
+                                        </div>
+                                        <strong>{{ group.value }}</strong>
+                                    </div>
+                                    <div class="mini-meter">
+                                        <span style="width: {{ group.share_of_best }}%;"></span>
+                                    </div>
+                                </article>
+                            {% endfor %}
+                        </div>
+                    </section>
                 </div>
             </section>
 
-            <section class="key-findings">
-                <h2>📌 Key Findings About Your Students</h2>
-                <div class="findings-grid">
-                    {% for item in report.takeaways %}
-                        <div class="finding-card">{{ item | safe }}</div>
-                    {% endfor %}
+            <section id="insight-section" class="insight-section is-empty" aria-live="polite">
+                <div class="insight-header">
+                    <h3 id="insight-headline">Group Insight</h3>
+                    <span id="insight-state" class="insight-badge">Ready</span>
+                </div>
+                <p id="insight-description" class="insight-description">Pick a group and select Generate Insight.</p>
+            </section>
+
+            <section class="content-section">
+                <div class="section-title-row">
+                    <h2>Charts</h2>
+                </div>
+                <div class="chart-row">
+                    <figure class="visual-card">
+                        <h3>Score Relationships</h3>
+                        <img src="data:image/png;base64,{{ report.charts.pairplot }}" alt="Score relationship chart">
+                        <figcaption>Relationships between subjects.</figcaption>
+                    </figure>
+                    <figure class="visual-card">
+                        <h3>Score Spread</h3>
+                        <img src="data:image/png;base64,{{ report.charts.boxplot }}" alt="Score distribution chart">
+                        <figcaption>Score spread by factor.</figcaption>
+                    </figure>
                 </div>
             </section>
 
-            <section class="chart-row">
-                <figure class="visual-card">
-                    <h3>How Scores Connect</h3>
-                    <img src="data:image/png;base64,{{ report.charts.pairplot }}" alt="Score relationship chart">
-                    <figcaption>Each dot is a student. Blue = did test prep, Orange = no test prep. You can see how students cluster.</figcaption>
-                </figure>
-                <figure class="visual-card">
-                    <h3>Score Distribution by Groups</h3>
-                    <img src="data:image/png;base64,{{ report.charts.boxplot }}" alt="Score distribution chart">
-                    <figcaption>The boxes show where most students' scores are. Higher boxes mean higher scores on average.</figcaption>
-                </figure>
-            </section>
-
-            <section class="table-card simple-table-card">
-                <h2>📊 Test Preparation Impact Across All Subjects</h2>
-                <p class="table-desc">This shows how much test preparation helps students in each subject.</p>
-                <table class="simple-table">
-                    <thead>
-                        <tr>
-                            <th>Subject</th>
-                            <th>With Test Prep</th>
-                            <th>Without Test Prep</th>
-                            <th>Difference</th>
-                            <th>Result</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for row in report.hypothesis_tests %}
+            <section class="table-card report-table-card">
+                <div class="section-title-row">
+                    <h2>Test Prep Impact</h2>
+                </div>
+                <div class="table-wrap">
+                    <table class="simple-table">
+                        <thead>
                             <tr>
-                                <td><strong>{{ row.subject }}</strong></td>
-                                <td>{{ row.completed_mean }}</td>
-                                <td>{{ row.none_mean }}</td>
-                                <td class="highlight">{{ row.lift }}</td>
-                                <td>✓ {{ row.verdict }}</td>
+                                <th>Subject</th>
+                                <th>With Test Prep</th>
+                                <th>Without Test Prep</th>
+                                <th>Difference</th>
+                                <th>Result</th>
                             </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody>
+                            {% for row in report.hypothesis_tests %}
+                                <tr>
+                                    <td><strong>{{ row.subject }}</strong></td>
+                                    <td>{{ row.completed_mean }}</td>
+                                    <td>{{ row.none_mean }}</td>
+                                    <td><span class="table-highlight">{{ row.lift }}</span></td>
+                                    <td><span class="result-pill">{{ row.verdict }}</span></td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
             </section>
-
         {% endif %}
     </main>
 

@@ -59,11 +59,11 @@ FACTOR_LABELS_SIMPLE = {
 }
 
 PAIR_PLOT_PALETTE = {
-    "completed": "#1d6f5f",
-    "none": "#d97b4f",
+    "completed": "#1f4b7a",
+    "none": "#6f8197",
 }
 
-BOX_PLOT_PALETTE = ["#16324f", "#1d6f5f", "#d97b4f", "#c7a267", "#89a6b5", "#8b4f5f"]
+BOX_PLOT_PALETTE = ["#1f4b7a", "#1f6d73", "#6f8197", "#b68c46", "#4d6f90", "#92a5b7"]
 
 
 def prettify_value(value: str) -> str:
@@ -382,30 +382,28 @@ def build_takeaways(df: pd.DataFrame, factor_impacts: list[dict[str, Any]]) -> l
 def build_simple_insight(df: pd.DataFrame, factor_key: str, subject_key: str, group_name: str) -> dict[str, str]:
     """Build a simple, teacher-friendly insight for a selected group."""
     subject_label = SUBJECTS.get(subject_key, subject_key)
-    factor_label = FACTOR_LABELS.get(factor_key, factor_key)
-    
+
     factor_data = df[df[factor_key].apply(lambda x: prettify_value(x) == group_name)]
     if factor_data.empty:
-        return {"headline": "No data", "description": "Please select a valid group."}
-    
+        return {"headline": "No matching data", "description": "Please select a valid group."}
+
     group_mean = factor_data[subject_key].mean()
     overall_mean = df[subject_key].mean()
     difference = group_mean - overall_mean
     group_count = len(factor_data)
-    
-    # Simple explanations
-    if difference > 5:
-        comparison = f"This group scored <b>{difference:.1f} points higher</b> than the overall average. Great performance!"
-    elif difference > 0:
-        comparison = f"This group scored about <b>{difference:.1f} points higher</b> than the overall average."
-    elif difference > -5:
-        comparison = f"This group scored about <b>{abs(difference):.1f} points lower</b> than the overall average."
+
+    if difference >= 0:
+        difference_text = f"+{difference:.1f}"
     else:
-        comparison = f"This group scored <b>{abs(difference):.1f} points lower</b> than the overall average. They may need more support."
-    
+        difference_text = f"{difference:.1f}"
+
     return {
-        "headline": f"{group_name} - {subject_label} Performance",
-        "description": f"<b>Average Score:</b> {group_mean:.1f} / 100<br><b>Overall Average:</b> {overall_mean:.1f} / 100<br><b>Comparison:</b> {comparison}<br><b>Number of Students:</b> {group_count}",
+        "headline": f"{group_name} - {subject_label}",
+        "description": (
+            f"<strong>Average:</strong> {group_mean:.1f} / 100<br>"
+            f"<strong>Difference:</strong> {difference_text} vs overall<br>"
+            f"<strong>Students:</strong> {group_count}"
+        ),
     }
 
 
@@ -434,14 +432,20 @@ def render_pair_plot(df: pd.DataFrame) -> str:
         vars=["Math", "Reading", "Writing"],
         hue="Test Prep",
         diag_kind="hist",
-        palette={"completed": "#1d6f5f", "none": "#d97b4f"},
+        palette=PAIR_PLOT_PALETTE,
         corner=False,
         plot_kws={"alpha": 0.58, "s": 32, "edgecolor": "none"},
         diag_kws={"bins": 18, "alpha": 0.7},
     )
     pair_grid.fig.set_size_inches(8.6, 8.1)
-    pair_grid.fig.patch.set_facecolor("#fffaf1")
-    pair_grid.fig.suptitle("How Scores Connect: Students With vs Without Test Prep", fontsize=12, fontweight="bold", y=1.02)
+    pair_grid.fig.patch.set_facecolor("#f7f9fc")
+    pair_grid.fig.suptitle(
+        "How Scores Connect: Students With vs Without Test Prep",
+        fontsize=12,
+        fontweight="bold",
+        color="#12263f",
+        y=1.02,
+    )
     if pair_grid._legend is not None:
         pair_grid._legend.set_title("Test Prep")
         legend_labels = ["Did Test Prep", "No Test Prep"]
@@ -453,7 +457,7 @@ def render_pair_plot(df: pd.DataFrame) -> str:
 def render_box_plot_panel(df: pd.DataFrame) -> str:
     sns.set_theme(style="whitegrid", context="notebook")
     fig, axes = plt.subplots(2, 2, figsize=(14, 10.5), constrained_layout=True)
-    fig.patch.set_facecolor("#fffaf1")
+    fig.patch.set_facecolor("#f7f9fc")
 
     for axis, (factor_key, label) in zip(axes.flat, FACTOR_LABELS.items()):
         grouped = df.groupby(factor_key)["average_score"].mean().sort_values(ascending=False)
@@ -470,14 +474,19 @@ def render_box_plot_panel(df: pd.DataFrame) -> str:
             linewidth=1.2,
             fliersize=2,
         )
-        axis.set_title(label, fontsize=13, fontweight="bold", color="#16324f")
+        axis.set_title(label, fontsize=13, fontweight="bold", color="#12263f")
         axis.set_xlabel("")
         axis.set_ylabel("Average Score")
         axis.tick_params(axis="x", rotation=18)
-        axis.set_facecolor("#fffef8")
+        axis.set_facecolor("#ffffff")
         axis.set_xticks(axis.get_xticks(), [prettify_value(str(item)) for item in grouped.index])
 
-    fig.suptitle("Score Distribution by Different Student Groups", fontsize=14, fontweight="bold", color="#16324f")
+    fig.suptitle(
+        "Score Distribution by Different Student Groups",
+        fontsize=14,
+        fontweight="bold",
+        color="#12263f",
+    )
     return fig_to_base64(fig)
 
 
